@@ -1,4 +1,4 @@
-"""Scanner: Documentation / Project Leaks (OWASP LLM06, Agentic ASI-03)."""
+"""Heuristic source-text indicators; not validated vulnerabilities."""
 import re
 
 PATTERNS = [
@@ -7,7 +7,7 @@ PATTERNS = [
      "medium", "IP address in project file"),
     # Email addresses
     (r'[\w\.-]+@[\w\.-]+\.\w+',
-     "medium", "Email address exposed"),
+     "medium", "Email address pattern"),
     # Internal URLs
     (r'(?i)(localhost|127\.0\.0\.1|0\.0\.0\.0|\.internal|\.local|staging|dev\.)\b',
      "low", "Internal hostname/URL reference"),
@@ -16,10 +16,10 @@ PATTERNS = [
      "medium", "TODO referencing security debt"),
     # Debug flags left on
     (r'(?i)(DEBUG|FLASK_DEBUG|DJANGO_DEBUG)\s*[:=]\s*(true|1|on)',
-     "high", "Debug mode enabled in configuration"),
+     "high", "Debug-enabled text pattern"),
     # Disabled TLS
     (r'(?i)(verify\s*[:=]\s*false|ssl_verify\s*[:=]\s*false|insecure_skip_verify|CURLOPT_SSL_VERIFYPEER\s*,\s*0)',
-     "critical", "TLS verification disabled"),
+     "critical", "Disabled TLS-verification text pattern"),
     # Hardcoded passwords (weaker signals)
     (r'(?i)#+\s*(?:password|passwd|pwd)\s*[:=]\s*\S+',
      "high", "Commented-out password reference"),
@@ -32,7 +32,7 @@ PATTERNS = [
 def scan(files):
     findings = []
     for fpath, content in files:
-        for pattern, severity, desc in PATTERNS:
+        for rule_number, (pattern, severity, desc) in enumerate(PATTERNS, 1):
             for match in re.finditer(pattern, content):
                 # Skip common false positives
                 if desc == "IP address in project file":
@@ -51,7 +51,7 @@ def scan(files):
                     "line": content[:match.start()].count("\n") + 1,
                     "scanner": "doc_leaks",
                     "severity": severity,
+                    "rule_id": f"doc_leaks-{rule_number:02d}",
                     "description": desc,
-                    "snippet": match.group()[:120],
                 })
     return findings

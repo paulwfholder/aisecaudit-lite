@@ -1,55 +1,23 @@
-"""Terminal reporter — pretty-prints scan results."""
-from collections import Counter
+"""Privacy-preserving terminal report. Never render matched source text."""
 
 
 class Reporter:
-    """Colored terminal output for scan results."""
-
-    SEVERITY_COLORS = {
-        "critical": "\033[1;31m",  # bold red
-        "high": "\033[31m",        # red
-        "medium": "\033[33m",      # yellow
-        "low": "\033[36m",         # cyan
-    }
-    RESET = "\033[0m"
-    BOLD = "\033[1m"
-
-    def render(self, findings: list[dict]) -> str:
-        if not findings:
-            return "\n✓ No findings. Your project looks clean."
-
-        counts = Counter(f["severity"] for f in findings)
-        lines = []
-        lines.append(f"\n{'='*60}")
-        lines.append(f"  AISecAudit Lite — Scan Results")
-        lines.append(f"{'='*60}")
-        lines.append(f"  Critical: {counts.get('critical', 0)}  "
-                     f"High: {counts.get('high', 0)}  "
-                     f"Medium: {counts.get('medium', 0)}  "
-                     f"Low: {counts.get('low', 0)}")
-        lines.append(f"{'='*60}\n")
-
-        for f in findings:
-            color = self.SEVERITY_COLORS.get(f["severity"], "")
-            sev = f["severity"].upper()
-            lines.append(
-                f"{color}[{sev}]{self.RESET} "
-                f"{self.BOLD}{f['description']}{self.RESET}"
-            )
-            lines.append(f"  File: {f['file']}:{f['line']}")
-            if f.get("snippet"):
-                lines.append(f"  Code: {f['snippet']}")
-            if f.get("frameworks"):
-                fw_strs = []
-                for fw_key, fw_id in f["frameworks"].items():
-                    fw_strs.append(f"{fw_key.upper()}: {fw_id}")
-                lines.append(f"  Map:  {', '.join(fw_strs)}")
-            lines.append("")
-
-        lines.append(f"{'─'*60}")
-        lines.append("Full AISecAudit platform: enterprise scans, AI red teaming, agentic")
-        lines.append("security assessments, and Grounded Guardian managed defense.")
-        lines.append("Contact via isitsafe.pro for engagement details.")
-        lines.append(f"{'─'*60}")
-
+    def render(self, report):
+        counts = report["counts"]
+        lines = [
+            "AISecAudit Lite - static triage",
+            f"Scan status: {report['status']}",
+            f"Files inspected: {report['coverage']['files_scanned']}",
+            f"Findings: {counts['total']} (critical {counts['critical']}, high {counts['high']}, medium {counts['medium']}, low {counts['low']})",
+        ]
+        for finding in report["findings"]:
+            lines.append(f"[{finding['severity'].upper()}] {finding['description']}")
+            lines.append(f"  File: {finding['file']}:{finding['line']}")
+            for key, reference in finding["frameworks"].items():
+                lines.append(f"  Reference ({key}): {reference}")
+        if not report["findings"]:
+            lines.append("No matching patterns in inspected files; this does not establish security.")
+        if report["status"] != "complete_for_supported_scope":
+            lines.append("Coverage was incomplete or empty. Inspect coverage counters before relying on this result.")
+        lines.append("Source snippets omitted. Findings are indicators requiring human validation.")
         return "\n".join(lines)
