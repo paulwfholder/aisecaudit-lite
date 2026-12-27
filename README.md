@@ -90,7 +90,7 @@ consumers should update to `report.findings`. Legacy `--framework atlas` and
 ## Ownership and scope
 
 Paul Holder — [IsItSafe.pro](https://isitsafe.pro), operated by Dyismo Holdings LLC.
-The existing public package metadata declares MIT, but the original repository did not include a LICENSE file. The owner must confirm the complete license text before a formal release or downstream redistribution. The separate full AISecAudit
+The public Lite repository is [MIT-licensed](LICENSE). The separate full AISecAudit
 toolkit and client engagement records are not part of this repository.
 For a human-led assessment, agree to written scope, authorization and handling
 requirements before any assessment of third-party systems.
