@@ -5,6 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aisecaudit-lite"
 version = "0.2.0"
+authors = [{name = "Paul Holder"}]
 description = "Local, evidence-first static triage for AI agent source and configuration."
 readme = "README.md"
 license = {text = "MIT"}
