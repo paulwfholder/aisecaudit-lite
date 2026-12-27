@@ -1,5 +1,4 @@
 """Heuristic source-text indicators; not validated vulnerabilities."""
-import re
 
 PATTERNS = [
     # Unrestricted tool execution
@@ -21,19 +20,3 @@ PATTERNS = [
     (r'(?i)(max_tokens|token_limit|cost_cap|budget_limit)\s*[:=]\s*(none|null|0|false)',
      "high", "Potential missing cost/token cap"),
 ]
-
-
-def scan(files):
-    findings = []
-    for fpath, content in files:
-        for rule_number, (pattern, severity, desc) in enumerate(PATTERNS, 1):
-            for match in re.finditer(pattern, content):
-                findings.append({
-                    "file": str(fpath),
-                    "line": content[:match.start()].count("\n") + 1,
-                    "scanner": "excessive_agency",
-                    "severity": severity,
-                    "rule_id": f"excessive_agency-{rule_number:02d}",
-                    "description": desc,
-                })
-    return findings

@@ -56,8 +56,7 @@ and refuses to overwrite existing files.
 
 Skipped dependency/build directories and unsupported extensions are intentional
 coverage exclusions; links/reparse points, files over 1 MB, unreadable/non-UTF-8
-files and capacity exhaustion make the scan incomplete. Bounds: 10,000 eligible
-files, 100 MB of decoded input. The scan requires a stable, authorized directory:
+files and capacity exhaustion make the scan incomplete. Bounds: 10,000 eligible files, 20 MB of input, 100,000 inspected lines, 4,096 characters per line and 2,000 retained findings. Long lines are excluded and limit hits produce incomplete status. The regex matching worker has a five-second timeout; on timeout the report is incomplete with no worker findings committed. This deadline applies to matching, not filesystem discovery or input preparation. Patterns are evaluated per line; multiline dataflow is out of scope. The scan requires a stable, authorized directory:
 this is not an OS sandbox against concurrent file replacement or hostile
 filesystem behavior. It only evaluates supported text patterns; it cannot infer
 tenant isolation, real permissions, model behavior, actual secret validity,

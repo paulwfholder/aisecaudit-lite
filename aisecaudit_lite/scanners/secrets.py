@@ -1,5 +1,4 @@
 """Heuristic source-text indicators; not validated vulnerabilities."""
-import re
 
 PATTERNS = [
     # API keys (generic)
@@ -24,19 +23,3 @@ PATTERNS = [
     (r'(?i)(mongodb|postgres|mysql|redis)://[^@\s]+@[^\s]+',
      "high", "Potential credential-bearing connection string"),
 ]
-
-
-def scan(files):
-    findings = []
-    for fpath, content in files:
-        for rule_number, (pattern, severity, desc) in enumerate(PATTERNS, 1):
-            for match in re.finditer(pattern, content):
-                findings.append({
-                    "file": str(fpath),
-                    "line": content[:match.start()].count("\n") + 1,
-                    "scanner": "secrets",
-                    "severity": severity,
-                    "rule_id": f"secrets-{rule_number:02d}",
-                    "description": desc,
-                })
-    return findings

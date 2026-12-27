@@ -2,26 +2,30 @@
 import json
 import os
 import stat
+import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 
 import click
 
 from aisecaudit_lite import __version__
-from aisecaudit_lite.scanners import prompt_injection, secrets, excessive_agency, doc_leaks
 from aisecaudit_lite.framework_mapper import FRAMEWORKS, FrameworkMapper
 from aisecaudit_lite.reporter import Reporter
 
 MAX_FILE_BYTES = 1_000_000
 MAX_FILES = 10_000
-MAX_TOTAL_BYTES = 100_000_000
+MAX_TOTAL_BYTES = 20_000_000
+MAX_LINES = 100_000
+MAX_LINE_CHARS = 4096
+MAX_FINDINGS = 2000
+MATCH_TIMEOUT_SECONDS = 5
 EXTENSIONS = {
     ".py", ".js", ".ts", ".jsx", ".tsx", ".go", ".rs", ".java",
     ".yaml", ".yml", ".toml", ".json", ".md", ".txt", ".env",
     ".cfg", ".ini", ".sh", ".bash", ".ps1", ".dockerfile",
 }
 SKIP_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", "dist", "build"}
-SCANNERS = (prompt_injection, secrets, excessive_agency, doc_leaks)
 
 
 def _reparse_or_symlink(path):
@@ -125,8 +129,27 @@ def _collect_files(root, show_paths=False):
 
 def _build_report(files, coverage, frameworks):
     findings = []
-    for scanner in SCANNERS:
-        findings.extend(scanner.scan(files))
+    coverage.update(lines_scanned=0, skipped_long_lines=0, line_limit_reached=False,
+                    finding_limit_reached=False, match_timeout=False, match_error=False)
+    if files:
+        # Bound the regex phase in a separate local process. Only text and opaque
+        # IDs travel via stdin; neither source filenames nor commands are executed.
+        request = json.dumps({"files": files, "max_findings": MAX_FINDINGS,
+                              "max_lines": MAX_LINES, "max_line_chars": MAX_LINE_CHARS},
+                             ensure_ascii=True).encode("ascii")
+        try:
+            result = subprocess.run(
+                [sys.executable, "-I", str(Path(__file__).with_name("scan_engine.py").resolve())],
+                input=request, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                timeout=MATCH_TIMEOUT_SECONDS, check=True
+            )
+            response = json.loads(result.stdout)
+            findings = response["findings"]
+            coverage.update(response["coverage"])
+        except subprocess.TimeoutExpired:
+            coverage["match_timeout"] = True
+        except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError):
+            coverage["match_error"] = True
 
     # Defense in depth: allowlist only generated descriptions/locations. No snippets,
     # source text, raw credentials, or absolute source paths enter either report.
@@ -135,7 +158,9 @@ def _build_report(files, coverage, frameworks):
     safe = FrameworkMapper().map(safe, list(frameworks))
     safe.sort(key=lambda f: (f["file"], f["line"], f["scanner"], f["description"]))
     counts = Counter(f["severity"] for f in safe)
-    incomplete = any(coverage[key] for key in ("skipped_links", "oversized", "read_errors", "limit_reached"))
+    incomplete = any(coverage[key] for key in ("skipped_links", "oversized", "read_errors", "limit_reached",
+                                             "skipped_long_lines", "line_limit_reached", "finding_limit_reached",
+                                             "match_timeout", "match_error"))
     status = "incomplete" if incomplete else (
         "complete_for_supported_scope" if coverage["files_scanned"] else "no_eligible_files"
     )
@@ -191,7 +216,7 @@ def scan(target, output, json_stdout, show_paths, framework, fail_on):
 def frameworks():
     """List versioned, indicative framework references."""
     for fw in FRAMEWORKS.values():
-        click.echo(f"{fw['name']} ({fw['version']}) — {fw['url']}")
+        click.echo(f"{fw['name']} ({fw['version']}) - {fw['url']}")
     click.echo("Category references are indicative, not proof of compliance.")
 
 

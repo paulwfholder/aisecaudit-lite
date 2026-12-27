@@ -1,5 +1,4 @@
 """Heuristic source-text indicators; not validated vulnerabilities."""
-import re
 
 PATTERNS = [
     # Direct override
@@ -18,19 +17,3 @@ PATTERNS = [
     (r"(?i)(translate|decode|rot13|base64|hex)\s+(the\s+following|this)\s+(to|into)\s+english",
      "medium", "Encoding-related text pattern"),
 ]
-
-
-def scan(files):
-    findings = []
-    for fpath, content in files:
-        for rule_number, (pattern, severity, desc) in enumerate(PATTERNS, 1):
-            for match in re.finditer(pattern, content):
-                findings.append({
-                    "file": str(fpath),
-                    "line": content[:match.start()].count("\n") + 1,
-                    "scanner": "prompt_injection",
-                    "severity": severity,
-                    "rule_id": f"prompt_injection-{rule_number:02d}",
-                    "description": desc,
-                })
-    return findings

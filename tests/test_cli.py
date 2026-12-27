@@ -1,6 +1,8 @@
 """Regression tests - fixtures are synthetic text, never executed."""
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,6 +51,7 @@ class ScanTests(unittest.TestCase):
         terminal = self.runner.invoke(main, ["scan", str(self.root)])
         self.assertNotIn(fake, terminal.output)
         self.assertNotIn(private, terminal.output)
+        self.assertIn("Rule:", terminal.output)
 
     def test_negative_and_honest_text(self):
         self.write("safe.py", "def add(a, b):\n    return a + b\n")
@@ -140,6 +143,52 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(blocked.exit_code, 2)
             self.assertEqual(output.read_bytes(), before)
             self.assertNotIn(str(output), blocked.output)
+
+    def test_real_long_ordinary_line_is_incomplete_quickly(self):
+        self.write("ordinary.txt", "a" * 1_000_000)
+        proc = subprocess.run(
+            [sys.executable, "-m", "aisecaudit_lite.cli", "scan", str(self.root), "--json"],
+            capture_output=True, timeout=10, check=False
+        )
+        report = json.loads(proc.stdout)
+        self.assertEqual(proc.returncode, 2)
+        self.assertEqual(report["coverage"]["skipped_long_lines"], 1)
+        self.assertEqual(report["counts"]["total"], 0)
+
+    def test_real_finding_cap_and_line_positions(self):
+        self.write("many.txt", "DEBUG = true\n" * 2001)
+        proc = subprocess.run(
+            [sys.executable, "-m", "aisecaudit_lite.cli", "scan", str(self.root), "--json"],
+            capture_output=True, timeout=10, check=False
+        )
+        report = json.loads(proc.stdout)
+        self.assertEqual(proc.returncode, 2)
+        self.assertTrue(report["coverage"]["finding_limit_reached"])
+        self.assertEqual(report["counts"]["total"], 2000)
+        self.assertEqual(report["findings"][0]["line"], 1)
+        self.assertEqual(report["findings"][-1]["line"], 2000)
+
+    def test_match_timeout_is_explicit_incomplete(self):
+        self.write("ordinary.txt", "ordinary text")
+        with patch("aisecaudit_lite.cli.subprocess.run", side_effect=subprocess.TimeoutExpired("worker", 5)):
+            result, report = self.scan()
+        self.assertEqual(result.exit_code, 2)
+        self.assertTrue(report["coverage"]["match_timeout"])
+        self.assertEqual(report["status"], "incomplete")
+        self.assertEqual(report["counts"]["total"], 0)
+
+    def test_line_limit_and_all_terminal_counters(self):
+        self.write("three.txt", "ordinary\n" * 3)
+        with patch("aisecaudit_lite.cli.MAX_LINES", 2):
+            result, report = self.scan()
+            terminal = self.runner.invoke(main, ["scan", str(self.root)])
+        self.assertEqual(result.exit_code, 2)
+        self.assertTrue(report["coverage"]["line_limit_reached"])
+        self.assertEqual(report["coverage"]["lines_scanned"], 2)
+        for key in report["coverage"]:
+            self.assertIn(key + "=", terminal.output)
+        self.assertTrue(terminal.output.isascii())
+        self.assertTrue(self.runner.invoke(main, ["frameworks"]).output.isascii())
 
     def test_file_count_bound(self):
         self.write("a.txt", "benign")
