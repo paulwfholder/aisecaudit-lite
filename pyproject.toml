@@ -1,11 +1,12 @@
 [build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.backends._legacy:_Backend"
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "aisecaudit-lite"
-version = "0.1.0"
-description = "Fast AI agent security scanner — 5 scans, zero deps beyond Click. Maps to OWASP LLM Top 10, MITRE ATLAS, Agentic ASI Top 10."
+version = "0.2.0"
+authors = [{name = "Paul Holder"}]
+description = "Local, evidence-first static triage for AI agent source and configuration."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.9"
@@ -13,9 +14,9 @@ dependencies = ["click>=8.0"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
+    "Topic :: Security",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Topic :: Security",
 ]
 
 [project.scripts]
@@ -23,3 +24,7 @@ aisecaudit = "aisecaudit_lite.cli:main"
 
 [project.urls]
 Homepage = "https://isitsafe.pro"
+Repository = "https://github.com/paulwfholder/aisecaudit-lite"
+
+[tool.setuptools.packages.find]
+include = ["aisecaudit_lite*"]
